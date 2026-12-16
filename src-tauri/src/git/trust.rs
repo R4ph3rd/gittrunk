@@ -179,9 +179,10 @@ mod tests {
         let sub = dir.path().join("src");
         std::fs::create_dir(&sub).unwrap();
         let targets = trust_targets(&sub);
-        let root = std::path::absolute(dir.path()).unwrap();
         assert_eq!(targets.len(), 2, "{targets:?}");
-        assert_eq!(targets[0], root);
+        // libgit2 reports the long path; Windows temp dirs may use 8.3 names.
+        assert!(targets[0].join(".git").is_dir(), "{targets:?}");
+        assert_eq!(targets[0].file_name(), dir.path().file_name());
         assert_eq!(targets[1], std::path::absolute(&sub).unwrap());
     }
 }
