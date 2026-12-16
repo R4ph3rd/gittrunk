@@ -235,14 +235,15 @@ export function GraphList({
       metrics,
       getAvatar: metrics.avatarNodes
         ? (email) => {
-            const img = peekAvatarImage(email);
+            const img = peekAvatarImage(repoId, email);
             if (img === undefined) wanted.add(email);
             return img;
           }
         : undefined,
     });
-    if (wanted.size > 0) requestAvatarImages(client, wanted, () => requestDrawRef.current());
-  }, [client, gutter, listRef, meta.rowCount, meta.headRow, metrics]);
+    if (wanted.size > 0)
+      requestAvatarImages(client, repoId, wanted, () => requestDrawRef.current());
+  }, [client, repoId, gutter, listRef, meta.rowCount, meta.headRow, metrics]);
 
   const requestDraw = useCallback(() => {
     if (!frameRef.current) frameRef.current = requestAnimationFrame(draw);

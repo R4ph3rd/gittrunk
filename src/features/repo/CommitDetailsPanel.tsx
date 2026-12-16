@@ -20,8 +20,8 @@ import { selectedOidOf, useRepoStore } from "@/stores/repo";
 import { openCommitDiff, showGraph, useCenterView } from "@/stores/workspace";
 import { CommitComments } from "@/features/forge/CommitComments";
 
-function Person({ label, sig }: { label: string; sig: Signature }) {
-  const src = useAvatar({ kind: "email", email: sig.email });
+function Person({ repoId, label, sig }: { repoId: string; label: string; sig: Signature }) {
+  const src = useAvatar({ kind: "repoAuthor", repo: repoId, email: sig.email });
   return (
     <div className="flex items-start gap-2 text-sm">
       <span className="w-20 shrink-0 text-fg-subtle">{label}</span>
@@ -77,8 +77,8 @@ export function CommitDetailsPanel({ repoId }: { repoId: string }) {
                 ))}
               </div>
             )}
-            <Person label="Author" sig={details.data.author} />
-            <Person label="Committer" sig={details.data.committer} />
+            <Person repoId={repoId} label="Author" sig={details.data.author} />
+            <Person repoId={repoId} label="Committer" sig={details.data.committer} />
             <div className="flex gap-2 text-sm">
               <span className="w-20 shrink-0 text-fg-subtle">Commit</span>
               <span className="font-mono text-xs">{details.data.oid}</span>

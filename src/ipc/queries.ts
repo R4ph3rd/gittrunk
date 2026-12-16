@@ -415,11 +415,19 @@ export function useOplogState(repoId: string) {
 
 /* ---- Avatars ---- */
 
-/** Stable cache key of a subject: "email:<trimmed lower-case>" | "github:<lower-case login>". */
+/**
+ * Stable cache key of a subject: "email:<trimmed lower-case>" | "github:<lower-case login>" |
+ * "author:<repo id>:<trimmed lower-case email>".
+ */
 export function avatarKey(subject: AvatarSubject): string {
-  return subject.kind === "email"
-    ? `email:${subject.email.trim().toLowerCase()}`
-    : `github:${subject.login.trim().toLowerCase()}`;
+  switch (subject.kind) {
+    case "email":
+      return `email:${subject.email.trim().toLowerCase()}`;
+    case "githubLogin":
+      return `github:${subject.login.trim().toLowerCase()}`;
+    case "repoAuthor":
+      return `author:${subject.repo}:${subject.email.trim().toLowerCase()}`;
+  }
 }
 
 const AVATAR_CHUNK = 100;

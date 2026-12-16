@@ -149,7 +149,9 @@ describe("avatar loader", () => {
       (c: unknown[]) => (c[0] as unknown[]).length > 0,
     );
     expect(calls).toHaveLength(1);
-    expect(calls[0]![0]).toEqual([{ kind: "email", email: "ada@example.com" }]);
+    expect(calls[0]![0]).toEqual([
+      { kind: "repoAuthor", repo: expect.any(String), email: "ada@example.com" },
+    ]);
     expect(calls[0]![1]).toBe(64);
   });
 });

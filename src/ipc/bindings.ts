@@ -223,7 +223,12 @@ export type AppSettings = {
 
 export type AvatarMode = "off" | "github" | "githubAndGravatar";
 
-export type AvatarSubject = { kind: "email"; email: string } | { kind: "githubLogin"; login: string };
+export type AvatarSubject = { kind: "email"; email: string } | { kind: "githubLogin"; login: string } | 
+/**
+ *  A commit author of an open repository: also matched against the
+ *  account on the repository's forge (GitHub, GitLab).
+ */
+{ kind: "repoAuthor"; repo: string; email: string };
 
 export type BlameHunk = {
 	oid: string,

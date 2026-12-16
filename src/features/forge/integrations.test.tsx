@@ -75,9 +75,9 @@ describe("Integrations", () => {
     const { client } = renderWithClient(<Integrations />);
     client.setQueryData(["avatar", "email:a@b.c", 64], "data:image/png;base64,AA");
     const spy = vi.spyOn(client, "invalidateQueries");
-    expect(screen.getByRole("radio", { name: "GitHub only" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "GitHub and GitLab" })).toBeChecked();
     expect(screen.getByText(/Gravatar receives a hash/)).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "GitHub and Gravatar" }));
+    await user.click(screen.getByRole("radio", { name: "Also Gravatar" }));
     await waitFor(() =>
       expect(c.settingsSet).toHaveBeenCalledWith(
         expect.objectContaining({ avatars: "githubAndGravatar" }),

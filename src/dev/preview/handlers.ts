@@ -291,7 +291,7 @@ export const handlerTable: HandlerTable = {
 
   avatarsGet: (a) =>
     (a.subjects as { kind: string; email?: string; login?: string }[]).map((s) =>
-      s.kind === "email" ? avatarForEmail(s.email ?? "") : avatarForLogin(s.login ?? ""),
+      s.kind === "githubLogin" ? avatarForLogin(s.login ?? "") : avatarForEmail(s.email ?? ""),
     ),
 
   forgeStatus: () => ({ repo: FORGE_REPO, supported: true, tokenSource: "forge" }),

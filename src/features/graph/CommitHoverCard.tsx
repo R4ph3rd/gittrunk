@@ -34,7 +34,7 @@ function CopyRow({ label, value, mono }: { label: string; value: string; mono?: 
 
 function CardBody({ repoId, row }: { repoId: string; row: GraphRow }) {
   const details = useCommitDetails(repoId, row.oid);
-  const avatar = useAvatar({ kind: "email", email: row.authorEmail });
+  const avatar = useAvatar({ kind: "repoAuthor", repo: repoId, email: row.authorEmail });
   const body = details.data?.body.trim();
   return (
     <div className="flex flex-col gap-2 text-sm">

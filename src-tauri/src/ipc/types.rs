@@ -914,6 +914,9 @@ wire_tagged! {
     pub enum AvatarSubject {
         Email { email: String },
         GithubLogin { login: String },
+        /// A commit author of an open repository: also matched against the
+        /// account on the repository's forge (GitHub, GitLab).
+        RepoAuthor { repo: RepoId, email: String },
     }
 }
 

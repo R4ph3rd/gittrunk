@@ -4,6 +4,7 @@ use sha2::{Digest, Sha256};
 
 use super::*;
 use crate::avatars::cache;
+use crate::ipc::types::ForgeKind;
 
 const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 1, 2, 3];
 
@@ -11,6 +12,7 @@ fn sources(server: &mockito::ServerGuard) -> Sources {
     Sources {
         github_avatars: format!("{}/ga", server.url()),
         github_web: format!("{}/gw", server.url()),
+        github_api: format!("{}/api", server.url()),
         gravatar: format!("{}/gr", server.url()),
     }
 }
@@ -35,8 +37,46 @@ async fn run(
     src: &Sources,
     subjects: &[AvatarSubject],
 ) -> Vec<Option<String>> {
+    run_with(cache, dir, mode, src, &HashMap::new(), subjects).await
+}
+
+async fn run_with(
+    cache: &AvatarCache,
+    dir: Option<&Path>,
+    mode: AvatarMode,
+    src: &Sources,
+    forges: &HashMap<String, RepoForge>,
+    subjects: &[AvatarSubject],
+) -> Vec<Option<String>> {
     let http = crate::http::client(Duration::from_secs(5)).unwrap();
-    cache.get_many(&http, dir, mode, src, subjects, 64).await
+    cache
+        .get_many(&http, dir, mode, src, forges, subjects, 64)
+        .await
+}
+
+fn author(e: &str) -> AvatarSubject {
+    AvatarSubject::RepoAuthor {
+        repo: "r1".into(),
+        email: e.into(),
+    }
+}
+
+fn forge(
+    server: &mockito::ServerGuard,
+    kind: ForgeKind,
+    token: Option<&str>,
+) -> HashMap<String, RepoForge> {
+    HashMap::from([(
+        "r1".to_string(),
+        RepoForge {
+            kind,
+            host: "example.test".into(),
+            owner: "Acme".into(),
+            name: "Rocket".into(),
+            token: token.map(str::to_string),
+            gitlab_base: format!("{}/gl", server.url()),
+        },
+    )])
 }
 
 #[tokio::test]
@@ -365,4 +405,232 @@ async fn unwritable_cache_dir_degrades_to_memory_only() {
     let out = run(&c, Some(&dir), AvatarMode::Github, &src, &s).await;
     assert_eq!(out, vec![Some(png_url())]);
     m.assert_async().await;
+}
+
+#[tokio::test]
+async fn github_repo_author_is_matched_through_the_commits_api() {
+    let mut server = mockito::Server::new_async().await;
+    let body = format!(
+        r#"[{{"sha":"abc","author":{{"login":"jane","avatar_url":"{}/ga/u/7?v=4"}}}}]"#,
+        server.url()
+    );
+    let api = server
+        .mock("GET", "/api/repos/Acme/Rocket/commits")
+        .match_query(mockito::Matcher::AllOf(vec![
+            mockito::Matcher::UrlEncoded("author".into(), "jane@example.com".into()),
+            mockito::Matcher::UrlEncoded("per_page".into(), "1".into()),
+        ]))
+        .match_header("authorization", "Bearer t0k")
+        .with_header("content-type", "application/json")
+        .with_body(body)
+        .expect(1)
+        .create_async()
+        .await;
+    let img = server
+        .mock("GET", "/ga/u/7?v=4&s=64")
+        .with_header("content-type", "image/png")
+        .with_body(PNG)
+        .expect(1)
+        .create_async()
+        .await;
+    let cache = AvatarCache::default();
+    let forges = forge(&server, ForgeKind::Github, Some("t0k"));
+    let subjects = [author("Jane@Example.com"), author("jane@example.com")];
+    let out = run_with(
+        &cache,
+        None,
+        AvatarMode::Github,
+        &sources(&server),
+        &forges,
+        &subjects,
+    )
+    .await;
+    assert_eq!(out, vec![Some(png_url()), Some(png_url())]);
+    // Cached: no second request.
+    let again = run_with(
+        &cache,
+        None,
+        AvatarMode::Github,
+        &sources(&server),
+        &forges,
+        &subjects,
+    )
+    .await;
+    assert_eq!(again, out);
+    api.assert_async().await;
+    img.assert_async().await;
+}
+
+#[tokio::test]
+async fn unlinked_github_author_falls_back_to_gravatar_when_allowed() {
+    let mut server = mockito::Server::new_async().await;
+    let api = server
+        .mock(
+            "GET",
+            mockito::Matcher::Regex("^/api/repos/Acme/Rocket/commits".into()),
+        )
+        .with_header("content-type", "application/json")
+        .with_body(r#"[{"sha":"abc","author":null}]"#)
+        .expect(1)
+        .create_async()
+        .await;
+    let hash = hex_sha("bob@example.com");
+    let grav = server
+        .mock("GET", format!("/gr/avatar/{hash}?s=64&d=404").as_str())
+        .with_header("content-type", "image/png")
+        .with_body(PNG)
+        .expect(1)
+        .create_async()
+        .await;
+    let forges = forge(&server, ForgeKind::Github, None);
+    let out = run_with(
+        &AvatarCache::default(),
+        None,
+        AvatarMode::GithubAndGravatar,
+        &sources(&server),
+        &forges,
+        &[author("bob@example.com")],
+    )
+    .await;
+    assert_eq!(out, vec![Some(png_url())]);
+    api.assert_async().await;
+    grav.assert_async().await;
+}
+
+#[tokio::test]
+async fn rate_limited_lookups_are_not_cached() {
+    let mut server = mockito::Server::new_async().await;
+    let api = server
+        .mock("GET", mockito::Matcher::Regex("^/api/repos/".into()))
+        .with_status(403)
+        .expect(2)
+        .create_async()
+        .await;
+    let cache = AvatarCache::default();
+    let forges = forge(&server, ForgeKind::Github, None);
+    for _ in 0..2 {
+        let out = run_with(
+            &cache,
+            None,
+            AvatarMode::Github,
+            &sources(&server),
+            &forges,
+            &[author("a@b.c")],
+        )
+        .await;
+        assert_eq!(out, vec![None]);
+    }
+    api.assert_async().await;
+}
+
+#[tokio::test]
+async fn gitlab_repo_author_uses_the_avatar_api() {
+    let mut server = mockito::Server::new_async().await;
+    let body = format!(
+        r#"{{"avatar_url":"{}/gl/uploads/user/1/a.png"}}"#,
+        server.url()
+    );
+    let api = server
+        .mock("GET", "/gl/api/v4/avatar")
+        .match_query(mockito::Matcher::AllOf(vec![
+            mockito::Matcher::UrlEncoded("email".into(), "dev@corp.io".into()),
+            mockito::Matcher::UrlEncoded("size".into(), "64".into()),
+        ]))
+        .with_header("content-type", "application/json")
+        .with_body(body)
+        .expect(1)
+        .create_async()
+        .await;
+    let img = server
+        .mock("GET", "/gl/uploads/user/1/a.png")
+        .with_header("content-type", "image/png")
+        .with_body(PNG)
+        .expect(1)
+        .create_async()
+        .await;
+    let forges = forge(&server, ForgeKind::Gitlab, None);
+    let out = run_with(
+        &AvatarCache::default(),
+        None,
+        AvatarMode::Github,
+        &sources(&server),
+        &forges,
+        &[author("dev@corp.io")],
+    )
+    .await;
+    assert_eq!(out, vec![Some(png_url())]);
+    api.assert_async().await;
+    img.assert_async().await;
+}
+
+#[tokio::test]
+async fn gitlab_gravatar_answers_need_gravatar_mode() {
+    let mut server = mockito::Server::new_async().await;
+    let api = server
+        .mock("GET", mockito::Matcher::Regex("^/gl/api/v4/avatar".into()))
+        .with_header("content-type", "application/json")
+        .with_body(r#"{"avatar_url":"https://secure.gravatar.com/avatar/abc?s=64&d=identicon"}"#)
+        .expect(1)
+        .create_async()
+        .await;
+    let forges = forge(&server, ForgeKind::Gitlab, None);
+    let out = run_with(
+        &AvatarCache::default(),
+        None,
+        AvatarMode::Github,
+        &sources(&server),
+        &forges,
+        &[author("dev@corp.io")],
+    )
+    .await;
+    assert_eq!(out, vec![None]);
+    api.assert_async().await;
+}
+
+#[tokio::test]
+async fn repo_author_of_an_unknown_repo_makes_no_request_in_github_mode() {
+    let server = mockito::Server::new_async().await;
+    let out = run(
+        &AvatarCache::default(),
+        None,
+        AvatarMode::Github,
+        &sources(&server),
+        &[author("x@y.z")],
+    )
+    .await;
+    assert_eq!(out, vec![None]);
+}
+
+#[test]
+fn lookup_image_urls_must_be_https_or_same_origin() {
+    let api = "https://gitlab.example/api/v4/avatar?email=a";
+    assert!(sources::image_url_allowed(
+        "https://cdn.example/a.png",
+        api,
+        AvatarMode::Github
+    ));
+    assert!(!sources::image_url_allowed(
+        "http://cdn.example/a.png",
+        api,
+        AvatarMode::Github
+    ));
+    assert!(!sources::image_url_allowed(
+        "file:///etc/passwd",
+        api,
+        AvatarMode::Github
+    ));
+    assert!(!sources::image_url_allowed(
+        "https://www.gravatar.com/avatar/x",
+        api,
+        AvatarMode::Github
+    ));
+    assert!(sources::image_url_allowed(
+        "https://www.gravatar.com/avatar/x",
+        api,
+        AvatarMode::GithubAndGravatar
+    ));
+}
+
+fn hex_sha(email: &str) -> String {
+    cache::hex(&Sha256::digest(email.as_bytes()))
 }

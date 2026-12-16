@@ -8,17 +8,20 @@ const DEBOUNCE_MS = 50;
 type Entry = HTMLImageElement | null | "loading";
 
 const cache = new Map<string, Entry>();
-const queue = new Set<string>();
+const queue = new Map<string, { repo: string; email: string }>();
 const waiting = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-function keyOf(email: string): string {
-  return email.trim().toLowerCase();
+function keyOf(repo: string, email: string): string {
+  return `${repo}\n${email.trim().toLowerCase()}`;
 }
 
-/** Cached image for an email: an image, `null` (none), `"loading"`, or undefined (never requested). */
-export function peekAvatarImage(email: string): Entry | undefined {
-  return cache.get(keyOf(email));
+/**
+ * Cached image for a commit author of `repo`: an image, `null` (none), `"loading"`, or undefined
+ * (never requested).
+ */
+export function peekAvatarImage(repo: string, email: string): Entry | undefined {
+  return cache.get(keyOf(repo, email));
 }
 
 function decode(url: string): Promise<HTMLImageElement | null> {
@@ -38,44 +41,48 @@ function decode(url: string): Promise<HTMLImageElement | null> {
 
 async function flush(client: QueryClient): Promise<void> {
   timer = null;
-  const emails = [...queue];
+  const entries = [...queue];
   queue.clear();
-  if (emails.length === 0) return;
+  if (entries.length === 0) return;
   const callbacks = [...waiting];
   waiting.clear();
+  const subjects = entries.map(([, { repo, email }]) => ({
+    kind: "repoAuthor" as const,
+    repo,
+    email,
+  }));
   try {
-    const res = await fetchAvatars(
-      client,
-      emails.map((email) => ({ kind: "email" as const, email })),
-      AVATAR_SIZE,
-    );
+    const res = await fetchAvatars(client, subjects, AVATAR_SIZE);
     await Promise.all(
-      emails.map(async (email) => {
-        const url = res.get(avatarKey({ kind: "email", email })) ?? null;
-        cache.set(email, url ? await decode(url) : null);
+      entries.map(async ([key], i) => {
+        const url = res.get(avatarKey(subjects[i]!)) ?? null;
+        cache.set(key, url ? await decode(url) : null);
       }),
     );
   } catch {
-    for (const email of emails) cache.set(email, null);
+    for (const [key] of entries) cache.set(key, null);
   }
   for (const cb of callbacks) cb();
 }
 
 /**
- * Asks for the avatars of emails not seen yet (debounced 50 ms, deduped, cached per module).
+ * Asks for the avatars of `repo`'s commit authors not seen yet (debounced 50 ms, deduped, cached
+ * per module). The backend also matches them against the repository's GitHub or GitLab accounts.
  * `onLoaded` runs once the batch is decoded, so the caller can redraw.
  */
 export function requestAvatarImages(
   client: QueryClient,
+  repo: string,
   emails: Iterable<string>,
   onLoaded: () => void,
 ): void {
   let added = false;
   for (const raw of emails) {
-    const email = keyOf(raw);
-    if (!email || cache.has(email)) continue;
-    cache.set(email, "loading");
-    queue.add(email);
+    const email = raw.trim().toLowerCase();
+    const key = keyOf(repo, email);
+    if (!email || cache.has(key)) continue;
+    cache.set(key, "loading");
+    queue.set(key, { repo, email });
     added = true;
   }
   if (!added) return;

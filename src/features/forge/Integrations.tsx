@@ -152,15 +152,16 @@ function Avatars() {
           onValueChange={(v) => void change(v)}
           options={[
             { value: "off", label: "Off" },
-            { value: "github", label: "GitHub only" },
-            { value: "githubAndGravatar", label: "GitHub and Gravatar" },
+            { value: "github", label: "GitHub and GitLab" },
+            { value: "githubAndGravatar", label: "Also Gravatar" },
           ]}
         />
         {busy ? <Spinner label="Saving" /> : null}
       </div>
       <p className="mt-2 text-sm text-fg-muted">
-        Avatars are downloaded by gittrunk, not by the page. Gravatar receives a hash of each commit
-        author&apos;s email.
+        Avatars are downloaded by gittrunk, not by the page. Commit authors are matched to their
+        account on the repository&apos;s GitHub or GitLab, which receives their email. Gravatar
+        receives a hash of each commit author&apos;s email.
       </p>
     </section>
   );

@@ -64,11 +64,11 @@ GitHub Enterprise is not supported. GitLab, Bitbucket and Gitea integrations are
 
 ## Avatars and privacy
 
-Avatars are downloaded by the app itself and cached on disk (hits for 7 days, misses for 1 day); the web view never contacts avatar hosts. The default is **GitHub only**: avatars come from GitHub for GitHub `noreply` author emails and GitHub logins, and no other email information leaves your machine. In **Settings, Integrations, Avatars** you can pick:
+Avatars are downloaded by the app itself and cached on disk (hits for 7 days, misses for 1 day); the web view never contacts avatar hosts. In **Settings, Integrations, Avatars** you can pick:
 
 - **Off**: no avatar requests; initials are shown instead.
-- **GitHub only** (default).
-- **GitHub and Gravatar**: other author emails are looked up on Gravatar, which receives a hash of each commit author's email. Choose "GitHub only" or "Off" to turn Gravatar off.
+- **GitHub and GitLab** (default): GitHub `noreply` author emails and GitHub logins map straight to their avatar. Other commit authors are matched to their account on the repository's own forge: GitHub through the commits API (`author=<email>`, with your token when one is set), GitLab through its public avatar API. That forge receives the author email; no other host does.
+- **Also Gravatar**: authors with no forge avatar are also looked up on Gravatar, which receives a hash of their email.
 
 AI features send data only when you use them, after showing you exactly what will be sent.
 
