@@ -6,6 +6,9 @@ use specta::Type;
 #[serde(rename_all = "camelCase")]
 pub enum ErrorKind {
     NotARepo,
+    // Git refuses the repository because its files are owned by another
+    // account; the UI offers to trust it (`repo_trust`).
+    UntrustedRepo,
     Conflict,
     DirtyWorktree,
     AuthRequired,
@@ -72,6 +75,7 @@ impl From<git2::Error> for AppError {
             git2::ErrorCode::Conflict | git2::ErrorCode::MergeConflict => ErrorKind::Conflict,
             git2::ErrorCode::Uncommitted | git2::ErrorCode::Modified => ErrorKind::DirtyWorktree,
             git2::ErrorCode::Auth => ErrorKind::AuthFailed,
+            git2::ErrorCode::Owner => ErrorKind::UntrustedRepo,
             git2::ErrorCode::InvalidSpec | git2::ErrorCode::Invalid => ErrorKind::InvalidInput,
             _ => ErrorKind::Internal,
         };

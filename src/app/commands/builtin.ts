@@ -24,6 +24,7 @@ import { useLayoutStore } from "@/stores/layout";
 import { useRepoStore } from "@/stores/repo";
 import { showGraph, useWorkspaceStore } from "@/stores/workspace";
 import { useTheme } from "@/design/theme";
+import { openRepoTrusting } from "@/features/repo/trustPrompt";
 import { useRegisterCommands, type Command, type CommandContext } from "./registry";
 
 const hasRepo = (ctx: CommandContext) => ctx.repoId !== null;
@@ -33,7 +34,7 @@ async function openRepository(ctx: CommandContext) {
   const picked = await open({ directory: true, multiple: false });
   if (typeof picked !== "string") return;
   try {
-    addRepo(await unwrap(backend.repoOpen(picked)));
+    addRepo(await openRepoTrusting(picked));
     void ctx.queryClient.invalidateQueries({ queryKey: queryKeys.recent });
   } catch (err) {
     setOpenError(err instanceof Error ? err.message : String(err));

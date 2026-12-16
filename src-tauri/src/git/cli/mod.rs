@@ -50,6 +50,13 @@ impl CliOutput {
             let msg = msg.strip_prefix("error: ").unwrap_or(msg);
             return AppError::new(ErrorKind::Unsupported, msg).with_detail(self.stderr.clone());
         }
+        if self.stderr.contains("detected dubious ownership") {
+            return AppError::new(
+                ErrorKind::UntrustedRepo,
+                "git does not trust this repository because it is owned by another account",
+            )
+            .with_detail(self.stderr.clone());
+        }
         let first = self
             .stderr
             .lines()

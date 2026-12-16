@@ -9,6 +9,7 @@ import { SettingsHost } from "@/features/settings";
 import { RepoTabs } from "@/features/repo/RepoTabs";
 import { RepoView } from "@/features/repo/RepoView";
 import { StatusBar } from "@/features/repo/StatusBar";
+import { TrustPromptHost } from "@/features/repo/TrustPromptHost";
 import { Welcome } from "@/features/repo/Welcome";
 import { useRepoStore } from "@/stores/repo";
 import { useMemo } from "react";
@@ -65,6 +66,7 @@ function DesktopShell() {
       <HomeHost />
       <SettingsHost />
       <AiHost />
+      <TrustPromptHost />
     </div>
   );
 }

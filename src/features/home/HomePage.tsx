@@ -13,10 +13,10 @@ import {
   MeshBackdrop,
   toast,
 } from "@/design/components";
-import { commands, type KnownRepo, type Workspace } from "@/ipc/bindings";
-import { unwrap } from "@/ipc/client";
+import type { KnownRepo, Workspace } from "@/ipc/bindings";
 import { invalidateRepoLists, useKnownRepos, useRecentRepos } from "@/ipc/queries";
 import { useOpenRepo } from "@/features/repo/useOpenRepo";
+import { openRepoTrusting } from "@/features/repo/trustPrompt";
 import { useRemotesUi } from "@/stores/remotes";
 import { useRepoStore } from "@/stores/repo";
 import { openSettings, updateSettings, useSettings } from "@/stores/settings";
@@ -122,7 +122,7 @@ function WorkspacesSection({ workspaces, known }: { workspaces: Workspace[]; kno
         continue;
       }
       try {
-        useRepoStore.getState().addRepo(await unwrap(commands.repoOpen(path)));
+        useRepoStore.getState().addRepo(await openRepoTrusting(path));
       } catch {
         failed.push(path);
       }

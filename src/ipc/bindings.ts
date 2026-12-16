@@ -26,6 +26,12 @@ export const commands = {
 	repoDelete: (path: string) => typedError<null, AppError>(__TAURI_INVOKE("repo_delete", { path })),
 	repoKnown: () => typedError<KnownRepo[], AppError>(__TAURI_INVOKE("repo_known")),
 	repoForget: (path: string) => typedError<null, AppError>(__TAURI_INVOKE("repo_forget", { path })),
+	/**
+	 *  Marks the repository at `path` as trusted (`safe.directory` in the global
+	 *  git config) after the user confirmed it, so git and libgit2 open it even
+	 *  though its files are owned by another account. Returns the added entries.
+	 */
+	repoTrust: (path: string) => typedError<string[], AppError>(__TAURI_INVOKE("repo_trust", { path })),
 	graphLoad: (repo: string, filter: GraphFilter) => typedError<GraphMeta, AppError>(__TAURI_INVOKE("graph_load", { repo, filter })),
 	graphRows: (repo: string, start: number, len: number) => typedError<GraphRow[], AppError>(__TAURI_INVOKE("graph_rows", { repo, start, len })),
 	graphSearch: (repo: string, search: GraphSearch) => typedError<number[], AppError>(__TAURI_INVOKE("graph_search", { repo, search })),
@@ -368,7 +374,7 @@ export type EdgeKind =
 "branchOut";
 
 /**  Closed set of error categories the UI can branch on. */
-export type ErrorKind = "notARepo" | "conflict" | "dirtyWorktree" | "authRequired" | "authFailed" | "network" | "refNotFound" | "invalidInput" | "gitCli" | "aiDisabled" | "aiProvider" | "cancelled" | "io" | "notImplemented" | "unsupported" | "internal";
+export type ErrorKind = "notARepo" | "untrustedRepo" | "conflict" | "dirtyWorktree" | "authRequired" | "authFailed" | "network" | "refNotFound" | "invalidInput" | "gitCli" | "aiDisabled" | "aiProvider" | "cancelled" | "io" | "notImplemented" | "unsupported" | "internal";
 
 export type FetchRequest = {
 	/**  `None` fetches all remotes. */

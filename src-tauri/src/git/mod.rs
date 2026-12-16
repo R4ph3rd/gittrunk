@@ -20,6 +20,7 @@ pub mod remote;
 pub mod service;
 pub mod staging;
 pub mod stash_write;
+pub mod trust;
 pub mod watcher;
 
 #[cfg(test)]

@@ -49,6 +49,37 @@ describe("App shell", () => {
     await user.click(await screen.findByRole("button", { name: /demo/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("not a git repository");
   });
+
+  it("asks to trust a folder owned by another account, then opens it", async () => {
+    const { commands } = await import("@/ipc/bindings");
+    (commands.repoOpen as ReturnType<typeof vi.fn>).mockImplementationOnce(() =>
+      fail("untrustedRepo", "repository path '/work/demo/' is not owned by current user"),
+    );
+    (commands.repoTrust as ReturnType<typeof vi.fn>).mockImplementation(() => ok(["/work/demo"]));
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(await screen.findByRole("button", { name: /demo/ }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Trust this folder?" });
+    expect(dialog).toHaveTextContent("/work/demo");
+    await user.click(within(dialog).getByRole("button", { name: "Trust and open" }));
+    await screen.findByRole("grid", { name: "Commit graph" });
+    expect(commands.repoTrust).toHaveBeenCalledWith("/work/demo");
+    expect(commands.repoOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the ownership error when the user declines to trust", async () => {
+    const { commands } = await import("@/ipc/bindings");
+    (commands.repoOpen as ReturnType<typeof vi.fn>).mockImplementation(() =>
+      fail("untrustedRepo", "repository path '/work/demo/' is not owned by current user"),
+    );
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(await screen.findByRole("button", { name: /demo/ }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Trust this folder?" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("not owned by current user");
+    expect(commands.repoTrust).not.toHaveBeenCalled();
+  });
 });
 
 describe("graph view", () => {

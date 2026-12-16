@@ -201,3 +201,16 @@ pub async fn repo_forget(app: tauri::AppHandle, path: String) -> AppResult<()> {
         None => Ok(()),
     }
 }
+
+/// Marks the repository at `path` as trusted (`safe.directory` in the global
+/// git config) after the user confirmed it, so git and libgit2 open it even
+/// though its files are owned by another account. Returns the added entries.
+#[tauri::command]
+#[specta::specta]
+pub async fn repo_trust(path: String) -> AppResult<Vec<String>> {
+    blocking(move || {
+        let config = crate::git::trust::global_config_path()?;
+        crate::git::trust::trust(&config, Path::new(&path))
+    })
+    .await
+}

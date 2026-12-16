@@ -20,6 +20,7 @@ import { runOp } from "@/features/ops/ops";
 import { commands } from "@/ipc/bindings";
 import { unwrap } from "@/ipc/client";
 import { queryKeys } from "@/ipc/queries";
+import { openRepoTrusting } from "@/features/repo/trustPrompt";
 import { useRepoStore } from "@/stores/repo";
 import { useRemotesUi } from "@/stores/remotes";
 import { hostOfUrl, joinPath, repoNameFromUrl, validateRemoteUrl } from "./validate";
@@ -92,7 +93,7 @@ function Form({ onClose }: { onClose: () => void }) {
       },
       onSuccess: async () => {
         try {
-          useRepoStore.getState().addRepo(await unwrap(commands.repoOpen(target)));
+          useRepoStore.getState().addRepo(await openRepoTrusting(target));
           void client.invalidateQueries({ queryKey: queryKeys.recent });
         } catch (err) {
           toast.error(`Cloned, but could not open: ${err instanceof Error ? err.message : err}`);

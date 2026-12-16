@@ -139,6 +139,7 @@ export const names = [
   "terminalClose",
   "repoKnown",
   "repoForget",
+  "repoTrust",
   "appOpenUrl",
   "forgePulls",
   "forgePull",

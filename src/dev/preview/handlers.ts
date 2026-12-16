@@ -108,6 +108,7 @@ export const handlerTable: HandlerTable = {
   repoDelete: nothing,
   repoKnown: () => KNOWN_REPOS,
   repoForget: nothing,
+  repoTrust: (a) => [str(a.path)],
   appOpenUrl: nothing,
 
   graphLoad: () => GRAPH_META,

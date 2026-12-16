@@ -36,6 +36,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::repo::repo_delete,
             commands::repo::repo_known,
             commands::repo::repo_forget,
+            commands::repo::repo_trust,
             commands::graph::graph_load,
             commands::graph::graph_rows,
             commands::graph::graph_search,

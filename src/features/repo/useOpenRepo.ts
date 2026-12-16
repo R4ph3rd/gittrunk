@@ -1,14 +1,17 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
-import { commands } from "@/ipc/bindings";
 import { queryKeys } from "@/ipc/queries";
-import { unwrap } from "@/ipc/client";
 import { useNavStore } from "@/stores/nav";
 import { useRepoStore } from "@/stores/repo";
 import { useWorkspaceStore } from "@/stores/workspace";
+import { commands } from "@/ipc/bindings";
+import { openRepoTrusting } from "./trustPrompt";
 
-/** Opens a repository by path; failures (e.g. `notARepo`) land in the store as an inline error. */
+/**
+ * Opens a repository by path, offering to trust folders owned by another account;
+ * failures (e.g. `notARepo`) land in the store as an inline error.
+ */
 export function useOpenRepo() {
   const client = useQueryClient();
   const addRepo = useRepoStore((s) => s.addRepo);
@@ -17,7 +20,7 @@ export function useOpenRepo() {
   const openPath = useCallback(
     async (path: string) => {
       try {
-        const info = await unwrap(commands.repoOpen(path));
+        const info = await openRepoTrusting(path);
         addRepo(info);
         void client.invalidateQueries({ queryKey: queryKeys.recent });
       } catch (err) {

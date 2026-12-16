@@ -13,6 +13,7 @@ import { RefsSidebar } from "@/features/repo/RefsSidebar";
 import { repoScreens } from "@/features/repo/mobile/contrib";
 import { Welcome } from "@/features/repo/Welcome";
 import { SettingsHost } from "@/features/settings";
+import { TrustPromptHost } from "@/features/repo/TrustPromptHost";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { StagingPanel } from "@/features/staging/StagingPanel";
 import { stagingScreens } from "@/features/staging/mobile/contrib";
@@ -285,6 +286,7 @@ export function MobileShell() {
       <RemotesHost />
       <SettingsHost />
       <AiHost />
+      <TrustPromptHost />
     </div>
   );
 }
